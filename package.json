@@ -1,0 +1,37 @@
+{
+  "name": "print-middleware",
+  "version": "0.1.0",
+  "description": "Local bridge: web app -> HTTP -> ESC/POS -> receipt printer",
+  "main": "src/server.js",
+  "bin": "src/launch.js",
+  "pkg": {
+    "scripts": [
+      "src/**/*.js"
+    ],
+    "assets": [
+      "fonts/**/*",
+      "node_modules/@skia-canvas/**/*",
+      "node_modules/skia-canvas/lib/**/*"
+    ]
+  },
+  "scripts": {
+    "start": "node scripts/start.js",
+    "test": "node --test",
+    "emulator": "node node_modules/escpos-emulator/dist/index.js",
+    "preview": "node scripts/preview.js",
+    "preview-order": "node scripts/preview-order.js",
+    "build:exe": "pkg . --targets node22-win-x64 --public --output dist/CafePrint.exe && node scripts/patch-gui.js dist/CafePrint.exe"
+  },
+  "engines": {
+    "node": ">=20.6"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "skia-canvas": "^4.0.2"
+  },
+  "devDependencies": {
+    "@yao-pkg/pkg": "^6.26.3",
+    "escpos-emulator": "^0.3.0"
+  }
+}
