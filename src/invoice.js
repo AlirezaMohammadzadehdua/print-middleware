@@ -47,7 +47,7 @@ function renderInvoiceText(inv, { cols = 42 } = {}) {
   r.line(hr).align('c');
   if (inv.barcode) r.barcode128(inv.barcode).raw(0x0a);
   if (inv.footer) r.line(inv.footer);
-  r.cut();
+  if (inv.cut !== false) r.cut();
   const warnings = [];
   if (r.replacedChars) warnings.push(`${r.replacedChars} non-ASCII character(s) replaced with '?' (text mode is ASCII only; use RENDER_MODE=image for Persian)`);
   return { data: r.build(), warnings };
@@ -60,7 +60,7 @@ function renderInvoiceImage(inv, { widthDots = 576, threshold = 140, currency } 
   const r = new Receipt().init().align('c')
     .buf(toRasterCommands(rgba, width, height, { threshold }));
   if (inv.barcode) r.raw(0x0a).barcode128(inv.barcode).raw(0x0a);
-  r.cut();
+  if (inv.cut !== false) r.cut();
   return { data: r.build(), warnings: [] };
 }
 

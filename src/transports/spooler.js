@@ -1,10 +1,22 @@
 'use strict';
 const { spawn } = require('node:child_process');
 const fs = require('node:fs/promises');
+const fsSync = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { RAW_PRINT_PS1 } = require('./raw-print-script');
 
-const SCRIPT = path.join(__dirname, '..', '..', 'scripts', 'raw-print.ps1');
+// اسکریپت داخل exe هم هست؛ یک بار روی دیسک نوشته می‌شود و بعد اجرا می‌شود.
+let scriptPath = null;
+function scriptFile() {
+  if (scriptPath) return scriptPath;
+  const dir = path.join(os.tmpdir(), 'CafePrint');
+  fsSync.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, 'raw-print.ps1');
+  fsSync.writeFileSync(file, RAW_PRINT_PS1, 'utf8');
+  scriptPath = file;
+  return file;
+}
 
 function run(args, { timeoutMs }) {
   return new Promise((resolve, reject) => {
@@ -21,6 +33,13 @@ function run(args, { timeoutMs }) {
   });
 }
 
+/** نام پرینترهای نصب‌شده در ویندوز (برای انتخاب در سایت) */
+async function listWindowsPrinters({ timeoutMs = 5000 } = {}) {
+  const out = await run(['-Command', 'Get-Printer | Select-Object Name,DriverName,PortName | ConvertTo-Json -Compress'], { timeoutMs });
+  const parsed = out.trim() ? JSON.parse(out) : [];
+  return Array.isArray(parsed) ? parsed : [parsed];
+}
+
 /** Windows: sends raw bytes to an installed printer by its name (as shown in "Printers & scanners"). */
 function createSpoolerTransport({ printerName, timeoutMs }) {
   if (!printerName) throw new Error('PRINTER_NAME is required when PRINTER_TRANSPORT=spooler');
@@ -29,14 +48,12 @@ function createSpoolerTransport({ printerName, timeoutMs }) {
     async send(buf) {
       const file = path.join(os.tmpdir(), `print-${process.pid}-${Date.now()}.bin`);
       await fs.writeFile(file, buf);
-      try { await run(['-File', SCRIPT, '-PrinterName', printerName, '-DataPath', file], { timeoutMs }); }
+      try { await run(['-File', scriptFile(), '-PrinterName', printerName, '-DataPath', file], { timeoutMs }); }
       finally { fs.unlink(file).catch(() => {}); }
     },
     async list() {
-      const out = await run(['-Command', 'Get-Printer | Select-Object Name,DriverName,PortName | ConvertTo-Json -Compress'], { timeoutMs });
-      const parsed = out.trim() ? JSON.parse(out) : [];
-      return Array.isArray(parsed) ? parsed : [parsed];
+      return listWindowsPrinters({ timeoutMs });
     },
   };
 }
-module.exports = { createSpoolerTransport };
+module.exports = { createSpoolerTransport, listWindowsPrinters };

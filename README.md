@@ -69,10 +69,18 @@
 
 ## API
 - GET  /health
-- GET  /printers            (فقط spooler)
-- POST /print/invoice       { shopName, headerLines[], number, date (ISO یا متن), customer, items[{name,qty,price}], discount, tax, total, currency, footer, barcode }
+- GET  /printers            فهرست پرینترهای ویندوز (برای انتخاب نام در حالت USB)
+- POST /print/invoice       { shopName, headerLines[], number, date (ISO یا متن), customer, items[{name,qty,price}], discount, tax, total, currency, footer, barcode, cut, printer }
 - POST /print/test
 - POST /print/raw           { dataBase64 }
+
+### چند پرینتر (رسید مشتری، بار گرم، بار سرد، آشپزخانه)
+هر فاکتور می‌تواند مقصد خودش را داشته باشد:
+- `printer: { "transport": "tcp", "host": "192.168.1.50", "port": 9100 }` → پرینتر شبکه
+- `printer: { "transport": "spooler", "printerName": "EPSON TM-T20" }` → پرینتر نصب‌شدهٔ ویندوز (USB). اگر `printerName` خالی باشد از `PRINTER_NAME` فایل `.env` استفاده می‌شود. سایت در حالت USB نام پرینتر را از فهرست `/printers` می‌گیرد و همراه هر رسید می‌فرستد، پس عوض کردن `.env` لازم نیست.
+- `cut: false` → بدون دستور برش.
+
+اگر فیلد `printer` نباشد، مقصد پیش‌فرض `.env` استفاده می‌شود.
 
 تاریخ ISO به شمسی تبدیل می‌شود. اعداد و جداکننده‌های هزارگان فارسی هستند.
 
@@ -85,7 +93,7 @@
 
 ### جلوگیری از چاپ تکراری
 اگر فاکتور فیلد `printId` داشته باشد، واسط آن را برای `DUPLICATE_WINDOW_MS` (پیش‌فرض ۱۲۰ ثانیه) یاد می‌کند و تکرار همان شناسه را چاپ نمی‌کند (پاسخ: `{"ok":true,"duplicate":true}`).
-سایت برای هر **کلیک چاپ** یک توکن تازه می‌سازد و `printId` را `توکن-customer` یا `توکن-barista` می‌فرستد. مرورگر و مسیر پشتیبان سرور همان توکن را می‌فرستند، پس فقط یک بار چاپ می‌شود. کلیک بعدی توکن تازه دارد و دوباره چاپ می‌شود (چاپ دوبارهٔ عمدی کار می‌کند).
+سایت برای هر **کلیک چاپ** یک توکن تازه می‌سازد و `printId` را `توکن-customer`، `توکن-hot_bar`، `توکن-cold_bar` یا `توکن-kitchen` می‌فرستد. مرورگر و مسیر پشتیبان سرور همان توکن را می‌فرستند، پس فقط یک بار چاپ می‌شود. کلیک بعدی توکن تازه دارد و دوباره چاپ می‌شود (چاپ دوبارهٔ عمدی کار می‌کند).
 
 ## تنظیم کیفیت چاپ
 اگر چاپ کمرنگ یا پررنگ بود THRESHOLD را (۰–۲۵۵) تغییر بده؛ عدد بالاتر = پررنگ‌تر.

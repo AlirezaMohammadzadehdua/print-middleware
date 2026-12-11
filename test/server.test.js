@@ -110,6 +110,31 @@ test('different printIds print separately, invoices without printId always print
   t.close();
 });
 
+test('invoice can choose its own printer and skip the cut', async () => {
+  const t = await setup();
+  const other = await startFakePrinter();
+  const res = await post(t.base, '/print/invoice', {
+    number: '9', items: [{ name: 'A', qty: 1, price: 1 }],
+    printer: { transport: 'tcp', host: '127.0.0.1', port: other.port }, cut: false,
+  });
+  assert.strictEqual(res.status, 200);
+  await wait(150);
+  assert.strictEqual(t.printer.received.length, 0, 'default printer is not used');
+  assert.strictEqual(other.received.length, 1, 'receipt went to the given printer');
+  assert.ok(!other.received[0].includes(Buffer.from([0x1d, 0x56, 0x42, 0x00])), 'no cut command');
+  other.srv.close();
+  t.close();
+});
+
+test('invalid printer target returns 422', async () => {
+  const t = await setup();
+  const res = await post(t.base, '/print/invoice', {
+    items: [{ name: 'A', qty: 1, price: 1 }], printer: { transport: 'tcp' },
+  });
+  assert.strictEqual(res.status, 422);
+  t.close();
+});
+
 test('concurrent jobs are not interleaved', async () => {
   const t = await setup();
   await Promise.all([1, 2, 3].map((n) => post(t.base, '/print/invoice', { number: String(n), items: [{ name: 'X', qty: 1, price: 1 }] })));

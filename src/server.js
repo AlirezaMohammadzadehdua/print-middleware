@@ -3,6 +3,7 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 const { loadConfig } = require('./config');
 const { createTransport } = require('./transports');
+const { listWindowsPrinters } = require('./transports/spooler');
 const { createQueue } = require('./queue');
 const { createDedupe } = require('./dedupe');
 const { renderInvoice, renderTest, ValidationError } = require('./invoice');
@@ -34,6 +35,32 @@ const safeEqual = (a, b) => {
 function createServer({ config = loadConfig(), queue, transport: given, dedupe } = {}) {
   const transport = given || (queue ? null : createTransport(config.printer));
   const q = queue || createQueue(transport);
+
+  // هر رسید می‌تواند پرینتر خودش را داشته باشد (چند پرینتر شبکه / USB)
+  const queues = new Map();
+  const queueFor = (target) => {
+    if (!target) return q;
+    const key = `${target.transport}:${target.host || ''}:${target.port || ''}:${target.printerName || ''}`;
+    if (!queues.has(key)) queues.set(key, createQueue(createTransport(target)));
+    return queues.get(key);
+  };
+
+  const printerTarget = (body) => {
+    const p = body && body.printer;
+    if (p === undefined || p === null) return null;
+    if (typeof p !== 'object') throw new ValidationError('printer must be an object');
+    if (p.transport === 'tcp') {
+      const host = String(p.host || '').trim();
+      if (!host) throw new ValidationError('printer.host is required for tcp');
+      return { transport: 'tcp', host, port: Number(p.port) || 9100, timeoutMs: config.printer.timeoutMs };
+    }
+    if (p.transport === 'spooler') {
+      const printerName = String(p.printerName || config.printer.printerName || '').trim();
+      if (!printerName) throw new ValidationError('printer.printerName is required for spooler');
+      return { transport: 'spooler', printerName, timeoutMs: config.printer.timeoutMs };
+    }
+    throw new ValidationError('printer.transport must be tcp or spooler');
+  };
   const printed = dedupe || createDedupe({ ttlMs: config.duplicateWindowMs });
   const renderOpts = { mode: config.renderMode, cols: config.paperCols, widthDots: config.paperDots, threshold: config.threshold, currency: config.currency };
   const log = (...a) => console.log(new Date().toISOString(), ...a);
@@ -110,9 +137,16 @@ function createServer({ config = loadConfig(), queue, transport: given, dedupe }
         return send(401, { error: 'UNAUTHORIZED' });
       }
 
+      // فهرست پرینترهای ویندوز؛ برای انتخاب نام پرینتر USB در تنظیمات سایت
       if (req.method === 'GET' && url.pathname === '/printers') {
-        if (!transport || !transport.list) return send(501, { error: 'NOT_SUPPORTED', message: 'Only available with PRINTER_TRANSPORT=spooler' });
-        return send(200, { printers: await transport.list() });
+        try {
+          const printers = transport && transport.list
+            ? await transport.list()
+            : await listWindowsPrinters({ timeoutMs: config.printer.timeoutMs });
+          return send(200, { printers });
+        } catch (err) {
+          return send(501, { error: 'NOT_SUPPORTED', message: 'Printer list is only available on Windows' });
+        }
       }
 
       if (req.method === 'POST' && url.pathname === '/print/invoice') {
@@ -122,8 +156,9 @@ function createServer({ config = loadConfig(), queue, transport: given, dedupe }
           log('duplicate invoice ignored', String(body.printId));
           return send(200, { ok: true, duplicate: true, bytes: 0, warnings: [] });
         }
+        const target = printerTarget(body);
         const { data, warnings } = await renderInvoice(body, renderOpts);
-        await q.print(data);
+        await queueFor(target).print(data);
         stats.printed++;
         stats.lastPrintAt = Date.now();
         log('printed invoice', data.length, 'bytes');
@@ -131,8 +166,10 @@ function createServer({ config = loadConfig(), queue, transport: given, dedupe }
       }
 
       if (req.method === 'POST' && url.pathname === '/print/test') {
+        const body = await readJson(req);
+        const target = printerTarget(body);
         const { data } = await renderTest(renderOpts);
-        await q.print(data);
+        await queueFor(target).print(data);
         stats.printed++;
         stats.lastPrintAt = Date.now();
         return send(200, { ok: true, bytes: data.length });
