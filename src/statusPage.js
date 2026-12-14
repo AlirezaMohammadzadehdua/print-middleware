@@ -28,10 +28,11 @@ function page({ apiKey = '', port = 17777 } = {}) {
        margin: 0 0 22px; padding: 16px; background: rgba(255,255,255,.04); border-radius: 12px; }
   dt { color: #94a3b8; }
   dd { margin: 0; direction: ltr; text-align: right; }
-  .row { display: flex; gap: 10px; }
-  button { flex: 1; padding: 13px 14px; border: 0; border-radius: 12px; font-size: 15px;
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  button { flex: 1 1 140px; padding: 13px 14px; border: 0; border-radius: 12px; font-size: 15px;
            font-family: inherit; cursor: pointer; }
   #test { background: #2563eb; color: #fff; }
+  #bg { background: #0e7490; color: #fff; }
   #quit { background: #334155; color: #e2e8f0; }
   button:disabled { opacity: .55; cursor: default; }
   .msg { margin-top: 14px; font-size: 13px; min-height: 20px; color: #93c5fd; }
@@ -57,7 +58,8 @@ function page({ apiKey = '', port = 17777 } = {}) {
 
   <div class="row">
     <button id="test">چاپ آزمایشی</button>
-    <button id="quit">بستن برنامه</button>
+    <button id="bg">اجرا در پس‌زمینه</button>
+    <button id="quit">خروج کامل</button>
   </div>
   <div class="msg" id="msg"></div>
 </div>
@@ -87,7 +89,7 @@ function page({ apiKey = '', port = 17777 } = {}) {
       const s = await res.json();
       dot.className = 'dot ok';
       title.textContent = 'CafePrint روشن است';
-      sub.textContent = 'این برنامه باید باز بماند تا چاپ کار کند.';
+      sub.textContent = 'بستن پنجره برنامه را نمی‌بندد؛ از آیکن tray بازش کن.';
       document.getElementById('count').textContent = s.printed;
       document.getElementById('last').textContent = faTime(s.lastPrintAt);
       document.getElementById('printer').textContent = s.printer;
@@ -115,12 +117,18 @@ function page({ apiKey = '', port = 17777 } = {}) {
     refresh();
   });
 
+  // پنجره بسته می‌شود ولی سرویس و آیکن tray روشن می‌مانند
+  document.getElementById('bg').addEventListener('click', function () {
+    window.close();
+    say('این پنجره را با ✕ ببند. برنامه در tray روشن می‌ماند.');
+  });
+
   document.getElementById('quit').addEventListener('click', async function () {
-    if (!confirm('CafePrint بسته شود؟ بعد از آن چاپ از مرورگر انجام نمی‌شود.')) return;
+    if (!confirm('CafePrint کامل بسته شود؟ بعد از آن چاپ از مرورگر انجام نمی‌شود.')) return;
     this.disabled = true;
     try { await fetch('/quit', { method: 'POST' }); } catch (e) { /* برنامه بسته شد */ }
     document.body.innerHTML = '<div class="card"><h1>CafePrint بسته شد</h1>'
-      + '<div class="sub">برای چاپ دوباره، فایل CafePrint.exe را اجرا کن.</div></div>';
+      + '<div class="sub">برای چاپ دوباره، فایل CafePrint.exe را اجرا کن یا آن را در startup ویندوز بگذار.</div></div>';
   });
 
   refresh();
