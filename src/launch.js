@@ -5,7 +5,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { execFile, spawn } = require('node:child_process');
+const { execFile, spawn, spawnSync } = require('node:child_process');
 
 const appDir = process.pkg ? path.dirname(process.execPath) : path.join(__dirname, '..');
 const dataDir = path.join(process.env.LOCALAPPDATA || os.tmpdir(), 'CafePrint');
@@ -14,6 +14,9 @@ const uiProfileDir = path.join(dataDir, 'ui-profile');
 
 // اندازهٔ ثابت پنجرهٔ وضعیت (بدون امکان تغییر اندازه) - تقریباً مربع
 const WINDOW = { width: 560, height: 540 };
+
+// اجرای خودکار با ویندوز: فقط آیکن tray، بدون پنجره
+const trayOnly = process.argv.includes('--tray') || process.env.CAFEPRINT_START_TRAY === '1';
 
 fs.mkdirSync(dataDir, { recursive: true });
 
@@ -36,6 +39,20 @@ function runPowerShell(script) {
 
 function messageBox(text) {
   runPowerShell(`Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.MessageBox]::Show(${JSON.stringify(text)}, 'CafePrint')`);
+}
+
+// میان‌بر در پوشهٔ Startup می‌سازد تا برنامه با روشن شدن ویندوز و فقط در tray اجرا شود
+function installAutostart() {
+  if (process.platform !== 'win32') return false;
+  const quote = (v) => `'${v.replace(/'/g, "''")}'`;
+  const link = path.join(process.env.APPDATA || '', 'Microsoft', 'Windows',
+    'Start Menu', 'Programs', 'Startup', 'CafePrint.lnk');
+  const script = '$s = (New-Object -ComObject WScript.Shell).CreateShortcut(' + quote(link) + '); '
+    + '$s.TargetPath = ' + quote(process.execPath) + '; $s.Arguments = \'--tray\'; '
+    + '$s.WorkingDirectory = ' + quote(path.dirname(process.execPath)) + '; '
+    + '$s.IconLocation = ' + quote(process.execPath) + " + ',0'; $s.Save()";
+  const run = spawnSync('powershell.exe', ['-NoProfile', '-Command', script], { windowsHide: true });
+  return run.status === 0 && fs.existsSync(link);
 }
 
 // مرورگر را در حالت برنامه (app) اجرا می‌کنیم: پنجرهٔ جدا، بدون تب و نوار آدرس
@@ -218,6 +235,17 @@ process.env.CAFEPRINT_FONT_CACHE = path.join(dataDir, 'fonts');
 
 log('starting, dir =', appDir, 'node =', process.version);
 
+if (process.argv.includes('--install-autostart')) {
+  const ok = installAutostart();
+  log('install autostart', ok ? 'ok' : 'failed');
+  if (ok) {
+    notify('CafePrint', 'اجرای خودکار ثبت شد. با روشن شدن ویندوز فقط آیکن tray می‌آید.');
+  } else {
+    messageBox('ثبت اجرای خودکار CafePrint نشد.');
+  }
+  process.exit(ok ? 0 : 1);
+}
+
 const { start } = require('./server.js');
 const config = require('./config').loadConfig();
 
@@ -227,12 +255,12 @@ server.on('listening', () => {
   log('listening on', `http://${config.host}:${server.address().port}`, '-> printer', config.printer.transport);
   const tray = startTray(server.address().port);
   if (!tray) notify('CafePrint', 'روشن شد. پنجرهٔ وضعیت را باز می‌کنم.');
-  openStatusPage(statusUrl);
+  if (!trayOnly) openStatusPage(statusUrl);
 });
 server.on('error', (err) => {
   if (err.code === 'EADDRINUSE') {
     log('port', config.port, 'is already in use - CafePrint looks already running');
-    openStatusPage(statusUrl); // برنامهٔ قبلی باز است: صفحهٔ وضعیتش را نشان بده
+    if (!trayOnly) openStatusPage(statusUrl); // برنامهٔ قبلی باز است: صفحهٔ وضعیتش را نشان بده
     // کمی صبر کن تا پنجرهٔ مرورگر جدا شود و باز بماند
     setTimeout(() => process.exit(0), 2000);
     return;
