@@ -25,6 +25,9 @@
 
 - یک فایل ۸۲ مگابایتی است و Node و فونت‌ها داخلش هستند.
 - `scripts/patch-gui.js` بعد از ساخت، نوع فایل را از console به GUI عوض می‌کند تا پنجرهٔ سیاه باز نشود.
+- `scripts/set-icon.js` آیکن `assets/icon.ico` را داخل exe می‌گذارد. همین آیکن در Explorer، taskbar و tray دیده می‌شود.
+- آیکن را از `assets/icon-source.webp` با `npm run icon` بساز (خروجی: `assets/icon.png` و `assets/icon.ico`).
+- صفحهٔ وضعیت آیکن را از `/icon.png` می‌گیرد (`/favicon.ico` هم هست).
 - تنظیمات: فایل `.env` کنار exe (نمونه: `dist/.env.example`). اگر نباشد، مقادیر پیش‌فرض استفاده می‌شود.
 - لاگ: `%LOCALAPPDATA%\CafePrint\cafeprint.log`
 - شروع خودکار با ویندوز: یک بار `CafePrint.exe --install-autostart` را اجرا کن. میان‌بر در پوشهٔ Startup ساخته می‌شود و برنامه با پارامتر `--tray` بالا می‌آید: فقط آیکن tray، بدون پنجره.

@@ -10,7 +10,8 @@ function page({ apiKey = '', port = 17777 } = {}) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CafePrint</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%232563eb'/%3E%3Crect x='28' y='26' width='44' height='18' rx='4' fill='white'/%3E%3Crect x='22' y='44' width='56' height='24' rx='6' fill='white'/%3E%3Crect x='32' y='58' width='36' height='20' rx='3' fill='%232563eb'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="512x512" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center;

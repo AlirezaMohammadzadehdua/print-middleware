@@ -1,6 +1,8 @@
 'use strict';
 const http = require('node:http');
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 const { loadConfig } = require('./config');
 const { createTransport } = require('./transports');
 const { listWindowsPrinters } = require('./transports/spooler');
@@ -105,6 +107,21 @@ function createServer({ config = loadConfig(), queue, transport: given, dedupe }
 
       if (req.method === 'GET' && url.pathname === '/health') {
         return send(200, { ok: true, printer: transport ? transport.name : 'custom', pending: q.pending });
+      }
+
+      // آیکن برنامه: پنجرهٔ مرورگر و صفحهٔ وضعیت آن را نشان می‌دهند
+      if (req.method === 'GET' && (url.pathname === '/icon.png' || url.pathname === '/favicon.ico')) {
+        const file = path.join(__dirname, '..', 'assets', url.pathname === '/icon.png' ? 'icon.png' : 'icon.ico');
+        try {
+          const buf = fs.readFileSync(file);
+          res.writeHead(200, {
+            'Content-Type': url.pathname === '/icon.png' ? 'image/png' : 'image/x-icon',
+            'Cache-Control': 'no-store',
+          });
+          return res.end(buf);
+        } catch {
+          return send(404, { error: 'NOT_FOUND' });
+        }
       }
 
       // صفحه و وضعیت را بدون کلید می‌دهیم: این صفحه فقط روی همین کامپیوتر باز می‌شود
